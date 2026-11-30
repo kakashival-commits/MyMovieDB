@@ -160,58 +160,115 @@
   </div>
 </div>
 
-<!-- Модальне вікно ДОДАВАННЯ / РЕДАГУВАННЯ -->
-<div class="modal-backdrop" id="itemModal">
-  <div class="modal custom-scroll">
+<!-- Модальне вікно 3D-ВІТРИНИ КАРТКИ / РЕДАГУВАННЯ -->
+<div class="modal-backdrop showcase-backdrop" id="itemModal">
+  <div class="showcase-ambilight" id="showcaseAmbilight"></div>
+  <div class="modal showcase-modal custom-scroll">
     <div class="modal-handle"></div>
-    <h3 id="modalTitle">Оцінити запис</h3>
-    <div style="display:flex; gap:12px; margin-bottom:14px; align-items:center;">
-      <img id="modalPoster" src="" alt="" style="width:64px; height:96px; object-fit:cover; border-radius:6px; background:#090d16;" />
-      <div style="flex:1; min-width:0;">
-        <div id="modalMovieName" style="font-weight:700; font-size:1rem;"></div>
-        <div id="modalMovieYear" style="font-size:0.85rem; color:var(--text-muted); margin-bottom:8px;"></div>
-        <button type="button" id="modalFavBtn" class="fav-toggle-pill" onclick="toggleModalFavorite()">❤️ Додати в улюблені</button>
+
+    <!-- Ліва / Верхня колонка: Інтерактивна 3D-картка -->
+    <div class="showcase-stage">
+      <div class="showcase-stage-top">
+        <span class="showcase-rank-label" id="showcaseRankLabel">ЗВИЧАЙНА КАРТКА</span>
+        <button type="button" class="showcase-fx-toggle active" id="showcaseFxToggle" onclick="toggleShowcaseFx()" title="Увімкнути/вимкнути ефекти картки">
+          <span class="fx-dot"></span> Ефекти
+        </button>
+      </div>
+
+      <div class="showcase-card-wrap" id="showcaseCardWrap">
+        <div class="showcase-card" id="showcaseCard">
+          <img id="modalPoster" src="" alt="" draggable="false" />
+          <div class="showcase-vignette"></div>
+          <div class="showcase-holo"></div>
+          <div class="showcase-sparks" id="showcaseSparks"></div>
+          <div class="showcase-corners">
+            <span class="sc-corner tl"></span>
+            <span class="sc-corner tr"></span>
+            <span class="sc-corner bl"></span>
+            <span class="sc-corner br"></span>
+          </div>
+          <div class="showcase-card-badge" id="showcaseCardBadge">★ —</div>
+        </div>
+      </div>
+
+      <div class="showcase-title-block">
+        <div id="modalMovieName" class="showcase-movie-name"></div>
+        <div id="modalMovieYear" class="showcase-movie-year"></div>
       </div>
     </div>
 
-    <div class="form-group">
-      <label>Статус</label>
-      <select id="itemStatus" onchange="toggleRatingVisibility()">
-        <option value="watched">Переглянуто</option>
-        <option value="plan">Буду дивитись</option>
-      </select>
-    </div>
-
-    <div class="form-group">
-      <label>Категорія</label>
-      <select id="itemCategory">
-        <option value="movie">Фільм</option>
-        <option value="tv">Серіал</option>
-        <option value="doc">Документальний</option>
-      </select>
-    </div>
-
-    <div class="form-group" id="ratingGroup">
-      <label>Оцінка (8 — Бронза, 9 — Срібло, 10 — Золото, 10 + Улюблене — 💎 Платина)</label>
-      <div class="rating-selector" id="ratingSelector"></div>
-      <div style="margin-top:8px;">
-        <button type="button" onclick="setUnrated()" style="padding:4px 8px; font-size:0.75rem;">Залишити без оцінки</button>
+    <!-- Права / Нижня колонка: Керування та оцінка -->
+    <div class="showcase-controls">
+      <div class="showcase-head-row">
+        <h3 id="modalTitle" style="margin:0;">Оцінити запис</h3>
+        <button type="button" id="modalFavBtn" class="fav-toggle-pill" onclick="toggleModalFavorite()">❤️ В улюблені</button>
       </div>
-    </div>
 
-    <div class="form-group">
-      <label>Дата додавання/перегляду</label>
-      <input type="date" id="itemDate" />
-    </div>
+      <div class="form-row-2col">
+        <div class="form-group">
+          <label>Статус</label>
+          <select id="itemStatus" onchange="toggleRatingVisibility(); updateShowcasePreview();">
+            <option value="watched">Переглянуто</option>
+            <option value="watching">▶️ Дивлюсь зараз</option>
+            <option value="plan">⬆️ Буду дивитись</option>
+          </select>
+        </div>
 
-    <div class="form-group">
-      <label>Особиста нотатка (необов'язково)</label>
-      <textarea id="itemNote" rows="3" placeholder="Наприклад: Чудовий дубляж..."></textarea>
-    </div>
+        <div class="form-group">
+          <label>Категорія</label>
+          <select id="itemCategory" onchange="toggleEpisodeTrackerVisibility()">
+            <option value="movie">Фільм</option>
+            <option value="tv">Серіал</option>
+            <option value="doc">Документальний</option>
+          </select>
+        </div>
+      </div>
 
-    <div class="modal-footer">
-      <button onclick="closeModal('itemModal')">Скасувати</button>
-      <button class="primary" onclick="saveItem()">💾 Зберегти</button>
+      <!-- Трекер сезонів та серій для серіалів -->
+      <div class="form-group" id="episodeTrackerGroup" style="display:none;">
+        <label>Прогрес серіалу (Сезон / Серія)</label>
+        <div class="ep-stepper-grid">
+          <div class="ep-stepper-box">
+            <span class="ep-label">Сезон</span>
+            <div class="ep-controls">
+              <button type="button" class="ep-step-btn" onclick="stepModalEpisode('season', -1)">−</button>
+              <input type="number" id="itemSeason" min="1" max="99" value="1" />
+              <button type="button" class="ep-step-btn" onclick="stepModalEpisode('season', 1)">+</button>
+            </div>
+          </div>
+          <div class="ep-stepper-box">
+            <span class="ep-label">Серія</span>
+            <div class="ep-controls">
+              <button type="button" class="ep-step-btn" onclick="stepModalEpisode('episode', -1)">−</button>
+              <input type="number" id="itemEpisode" min="1" max="999" value="1" />
+              <button type="button" class="ep-step-btn" onclick="stepModalEpisode('episode', 1)">+</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-group" id="ratingGroup">
+        <div class="rating-label-row">
+          <label style="margin:0;">Оцінка</label>
+          <button type="button" class="unrated-inline-btn" id="btnUnratedInline" onclick="setUnrated()">Без оцінки</button>
+        </div>
+        <div class="rating-selector rating-grid-2x5" id="ratingSelector"></div>
+      </div>
+
+      <div class="form-group">
+        <label>Дата додавання/перегляду</label>
+        <input type="date" id="itemDate" />
+      </div>
+
+      <div class="form-group">
+        <label>Особиста нотатка</label>
+        <textarea id="itemNote" rows="2" placeholder="Наприклад: Чудовий дубляж..."></textarea>
+      </div>
+
+      <div class="modal-footer showcase-footer">
+        <button type="button" class="btn-cancel-wide" onclick="closeModal('itemModal')">Скасувати</button>
+        <button type="button" class="primary btn-save-wide" onclick="saveItem()">Зберегти</button>
+      </div>
     </div>
   </div>
 </div>
