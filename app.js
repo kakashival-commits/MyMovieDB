@@ -363,29 +363,9 @@ function toggleFavorite(e, itemId) {
   backgroundGistSync();
 }
 
-function buildRatingButtons() {
-  const wrap = document.getElementById('ratingSelector');
-  wrap.innerHTML = '';
-  for (let i = 1; i <= 10; i++) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'rate-btn' + (i === selectedRating ? ' selected' : '');
-    btn.textContent = i;
-    btn.onclick = () => {
-      vibe(10);
-      playSound('tick');
-      selectedRating = i;
-      document.querySelectorAll('.rate-btn').forEach(b => b.classList.remove('selected'));
-      btn.classList.add('selected');
-    };
-    wrap.appendChild(btn);
-  }
-}
 
-function setUnrated() {
-  selectedRating = null;
-  document.querySelectorAll('.rate-btn').forEach(b => b.classList.remove('selected'));
-}
+
+
 
 function toggleRatingVisibility() {
   document.getElementById('ratingGroup').style.display = (document.getElementById('itemStatus').value === 'plan') ? 'none' : 'block';
@@ -554,21 +534,171 @@ function updateModalFavButton() {
   btn.textContent = modalFavorite ? `${icon} В улюблених` : `${icon} Додати в улюблені`;
 }
 
+let showcaseFxEnabled = true;
+
+function buildRatingButtons() {
+  const wrap = document.getElementById('ratingSelector');
+  wrap.innerHTML = '';
+  for (let i = 1; i <= 10; i++) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    const tierCls = i === 10 ? ' tier-10' : i === 9 ? ' tier-9' : i === 8 ? ' tier-8' : '';
+    btn.className = 'rate-btn' + tierCls + (i === selectedRating ? ' selected' : '');
+    btn.textContent = i;
+    btn.onclick = () => {
+      vibe(10);
+      playSound('tick');
+      selectedRating = i;
+      document.querySelectorAll('.rate-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      const unratedBtn = document.getElementById('btnUnratedInline');
+      if (unratedBtn) unratedBtn.classList.remove('active');
+      updateShowcasePreview();
+    };
+    wrap.appendChild(btn);
+  }
+}
+
+function setUnrated() {
+  vibe(10);
+  playSound('tick');
+  selectedRating = null;
+  document.querySelectorAll('.rate-btn').forEach(b => b.classList.remove('selected'));
+  const unratedBtn = document.getElementById('btnUnratedInline');
+  if (unratedBtn) unratedBtn.classList.add('active');
+  updateShowcasePreview();
+}
+
 function toggleModalFavorite() {
   vibe(12);
   playSound('tick');
   modalFavorite = !modalFavorite;
   updateModalFavButton();
+  updateShowcasePreview();
+}
+
+function toggleShowcaseFx() {
+  vibe(10);
+  playSound('tick');
+  showcaseFxEnabled = !showcaseFxEnabled;
+  const btn = document.getElementById('showcaseFxToggle');
+  const card = document.getElementById('showcaseCard');
+  if (btn) btn.classList.toggle('active', showcaseFxEnabled);
+  if (card) {
+    card.classList.toggle('fx-on', showcaseFxEnabled);
+    card.classList.toggle('fx-off', !showcaseFxEnabled);
+  }
+}
+
+function updateShowcasePreview() {
+  const card = document.getElementById('showcaseCard');
+  const rankLabel = document.getElementById('showcaseRankLabel');
+  const badge = document.getElementById('showcaseCardBadge');
+  const sparksWrap = document.getElementById('showcaseSparks');
+  const status = document.getElementById('itemStatus').value;
+  if (!card || !rankLabel || !badge) return;
+
+  const mockItem = {
+    status,
+    rating: status === 'plan' ? null : selectedRating,
+    favorite: status === 'plan' ? false : modalFavorite
+  };
+
+  const rankKey = getItemRankKey(mockItem);
+  const rankInfo = getCardRankInfo(mockItem);
+
+  card.classList.remove('rank-platinum', 'rank-gold', 'rank-silver', 'rank-bronze');
+  rankLabel.classList.remove('platinum', 'gold', 'silver', 'bronze');
+
+  if (rankInfo.cardClass) card.classList.add(rankInfo.cardClass);
+  if (['platinum', 'gold', 'silver', 'bronze'].includes(rankKey)) {
+    rankLabel.classList.add(rankKey);
+  }
+
+  const labelMap = {
+    platinum: '💎 ПЛАТИНОВА КАРТКА',
+    gold: '🏆 ЗОЛОТА КАРТКА',
+    silver: '🥈 СРІБНА КАРТКА',
+    bronze: '🥉 БРОНЗОВА КАРТКА',
+    plan: '⬆️ У ПЛАНАХ',
+    unrated: 'БЕЗ ОЦІНКИ',
+    regular: mockItem.favorite ? '❤️ УЛЮБЛЕНЕ' : 'ПЕРЕГЛЯНУТО'
+  };
+  rankLabel.textContent = labelMap[rankKey] || 'КАРТКА';
+
+  if (status === 'plan') {
+    badge.textContent = 'Планую';
+  } else if (selectedRating !== null && selectedRating !== undefined) {
+    badge.textContent = `${rankInfo.icon} ${selectedRating}`;
+  } else {
+    badge.textContent = mockItem.favorite ? (config.favEffect === 'lightning' ? '⚡' : '❤️') : '★ —';
+  }
+
+  // Generate subtle floating sparks for Platinum, Gold, or Favorite cards
+  if (sparksWrap) {
+    sparksWrap.innerHTML = '';
+    const showSparks = rankKey === 'platinum' || rankKey === 'gold' || mockItem.favorite;
+    if (showSparks) {
+      const sparkColor = rankKey === 'platinum' ? '#67e8f9' : (rankKey === 'gold' ? '#fbbf24' : '#fb7185');
+      for (let i = 0; i < 9; i++) {
+        const s = document.createElement('span');
+        s.className = 'sc-spark';
+        s.style.left = `${10 + Math.random() * 80}%`;
+        s.style.color = sparkColor;
+        s.style.background = sparkColor;
+        s.style.animationDelay = `${(Math.random() * 2.4).toFixed(2)}s`;
+        s.style.animationDuration = `${(2.0 + Math.random() * 1.4).toFixed(2)}s`;
+        sparksWrap.appendChild(s);
+      }
+    }
+  }
+}
+
+function initShowcaseCardTilt() {
+  const card = document.getElementById('showcaseCard');
+  const holo = card ? card.querySelector('.showcase-holo') : null;
+  if (!card || card.dataset.tiltBound) return;
+  card.dataset.tiltBound = '1';
+
+  const applyTilt = (clientX, clientY) => {
+    if (!showcaseFxEnabled) return;
+    const rect = card.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    const rx = ((y / rect.height) - 0.5) * -18;
+    const ry = ((x / rect.width) - 0.5) * 18;
+    card.style.transform = `rotateX(${rx.toFixed(1)}deg) rotateY(${ry.toFixed(1)}deg) scale(1.03)`;
+    if (holo) {
+      const px = ((x / rect.width) * 100).toFixed(1);
+      const py = ((y / rect.height) * 100).toFixed(1);
+      holo.style.background = `radial-gradient(circle at ${px}% ${py}%, rgba(255,255,255,0.52), rgba(103,232,249,0.24) 35%, rgba(232,121,249,0.18) 60%, transparent 78%)`;
+    }
+  };
+
+  card.addEventListener('mousemove', (e) => applyTilt(e.clientX, e.clientY));
+  card.addEventListener('touchmove', (e) => {
+    if (e.touches && e.touches[0]) applyTilt(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: true });
+
+  const resetTilt = () => {
+    card.style.transform = '';
+  };
+  card.addEventListener('mouseleave', resetTilt);
+  card.addEventListener('touchend', resetTilt);
 }
 
 function openItemModal(item) {
   activeItem = item;
-  document.getElementById('modalTitle').textContent = catalog.some(c => c.id === item.id) ? 'Редагувати запис' : 'Додати у список';
-  document.getElementById('modalPoster').src = item.poster || NO_POSTER;
+  const posterUrl = item.poster || NO_POSTER;
+  document.getElementById('modalTitle').textContent = catalog.some(c => c.id === item.id) ? 'Картка колекції' : 'Додати у список';
+  document.getElementById('modalPoster').src = posterUrl;
+  document.getElementById('showcaseAmbilight').style.backgroundImage = item.poster ? `url(${item.poster})` : 'none';
   document.getElementById('modalMovieName').textContent = item.title;
   document.getElementById('modalMovieYear').textContent = item.year;
   document.getElementById('itemCategory').value = item.category;
   document.getElementById('itemStatus').value = item.status || 'watched';
+  document.getElementById('itemSeason').value = item.season || 1;
+  document.getElementById('itemEpisode').value = item.episode || 1;
   document.getElementById('itemDate').value = item.watchedDate || new Date().toISOString().slice(0, 10);
   document.getElementById('itemNote').value = item.note || '';
 
@@ -576,7 +706,14 @@ function openItemModal(item) {
   modalFavorite = Boolean(item.favorite);
   updateModalFavButton();
   buildRatingButtons();
+
+  const unratedBtn = document.getElementById('btnUnratedInline');
+  if (unratedBtn) unratedBtn.classList.toggle('active', selectedRating === null || selectedRating === undefined);
+
   toggleRatingVisibility();
+  toggleEpisodeTrackerVisibility();
+  initShowcaseCardTilt();
+  updateShowcasePreview();
   document.getElementById('itemModal').classList.add('open');
 }
 
