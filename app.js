@@ -287,7 +287,22 @@ function normalizeCatalogItem(item) {
     const hasLegacyFav = item.note && (item.note.includes('Улюблене') || item.note.includes('Платина'));
     item.favorite = Boolean(hasLegacyFav);
   }
+  if (item.category === 'tv') {
+    if (!item.season || item.season < 1) item.season = 1;
+    if (!item.episode || item.episode < 1) item.episode = 1;
+  }
   return item;
+}
+
+function getItemRankKey(item) {
+  if (item.status === 'plan') return 'plan';
+  if (item.rating === null || item.rating === undefined) return 'unrated';
+  const r = Number(item.rating);
+  if (r === 10 && Boolean(item.favorite)) return 'platinum';
+  if (r === 10) return 'gold';
+  if (r === 9) return 'silver';
+  if (r === 8) return 'bronze';
+  return 'regular';
 }
 
 function loadLocalCatalog() {
@@ -363,13 +378,31 @@ function toggleFavorite(e, itemId) {
   backgroundGistSync();
 }
 
-
-
-
-
 function toggleRatingVisibility() {
   document.getElementById('ratingGroup').style.display = (document.getElementById('itemStatus').value === 'plan') ? 'none' : 'block';
 }
+
+function toggleEpisodeTrackerVisibility() {
+  const catEl = document.getElementById('itemCategory');
+  const groupEl = document.getElementById('episodeTrackerGroup');
+  if (!catEl || !groupEl) return;
+  groupEl.style.display = (catEl.value === 'tv') ? 'block' : 'none';
+}
+
+function stepModalEpisode(field, delta) {
+  vibe(10);
+  playSound('tick');
+  const input = document.getElementById(field === 'season' ? 'itemSeason' : 'itemEpisode');
+  if (!input) return;
+  const max = field === 'season' ? 99 : 999;
+  const next = Math.min(max, Math.max(1, (parseInt(input.value, 10) || 1) + delta));
+  input.value = next;
+  if (field === 'season' && delta > 0) {
+    const epInput = document.getElementById('itemEpisode');
+    if (epInput) epInput.value = 1;
+  }
+}
+
 
 /* ================= QUICK INLINE RATING + FAVORITE POPOVER ================= */
 const quickPopover = document.getElementById('quickRatePopover');
@@ -720,12 +753,17 @@ function openItemModal(item) {
 async function saveItem() {
   if (!activeItem) return;
   const status = document.getElementById('itemStatus').value;
+  const cat = document.getElementById('itemCategory').value;
+  const seasonEl = document.getElementById('itemSeason');
+  const episodeEl = document.getElementById('itemEpisode');
   const entry = {
     ...activeItem,
-    category: document.getElementById('itemCategory').value,
+    category: cat,
     status: status,
     rating: status === 'plan' ? null : selectedRating,
     favorite: status === 'plan' ? false : modalFavorite,
+    season: cat === 'tv' ? Math.max(1, parseInt(seasonEl?.value, 10) || 1) : undefined,
+    episode: cat === 'tv' ? Math.max(1, parseInt(episodeEl?.value, 10) || 1) : undefined,
     watchedDate: document.getElementById('itemDate').value,
     note: document.getElementById('itemNote').value.trim(),
     updatedAt: Date.now()
