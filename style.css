@@ -1176,20 +1176,18 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); }
 
 /* ================= 3D CARD SHOWCASE MODAL (PATCH 6.1) ================= */
 .showcase-backdrop {
-  background: rgba(3, 5, 9, 0.9);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: rgba(4, 6, 11, 0.94);
 }
 
 .showcase-ambilight {
   position: fixed;
-  inset: -60px;
+  inset: -30px;
   background-size: cover;
   background-position: center;
-  filter: blur(75px) saturate(1.9) brightness(0.32);
+  filter: blur(36px) saturate(1.5) brightness(0.26);
+  transform: translateZ(0);
   pointer-events: none;
   z-index: 0;
-  transition: background-image 0.4s ease;
 }
 
 .showcase-modal {
@@ -1307,21 +1305,25 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); }
   z-index: 2;
 }
 
-/* Holographic Glare Layer */
+/* GPU-Accelerated Holographic Glare Layer (transform only, zero repaint) */
 .showcase-holo {
   position: absolute;
-  inset: 0;
+  top: -35%;
+  left: -35%;
+  width: 170%;
+  height: 170%;
   pointer-events: none;
   z-index: 3;
   opacity: 0;
-  mix-blend-mode: color-dodge;
-  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.45), rgba(103, 232, 249, 0.2) 35%, rgba(232, 121, 249, 0.15) 60%, transparent 78%);
-  transition: opacity 0.2s ease;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.34), rgba(103, 232, 249, 0.16) 36%, rgba(232, 121, 249, 0.1) 58%, transparent 74%);
+  transform: translate3d(0, 0, 0);
+  will-change: transform, opacity;
+  transition: opacity 0.22s ease;
 }
 .showcase-card:hover .showcase-holo,
 .showcase-card.fx-on.rank-platinum .showcase-holo,
 .showcase-card.fx-on.rank-gold .showcase-holo {
-  opacity: 0.72;
+  opacity: 0.65;
 }
 .showcase-card.fx-off .showcase-holo,
 .showcase-card.fx-off .showcase-sparks {
@@ -1379,9 +1381,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); }
 
 /* Floating Sparks Layer */
 @keyframes sparkFloat {
-  0% { transform: translateY(0) scale(0.7); opacity: 0; }
-  30% { opacity: 0.95; }
-  100% { transform: translateY(-90px) scale(1.15); opacity: 0; }
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  25% { opacity: 0.85; }
+  100% { transform: translate3d(0, -85px, 0); opacity: 0; }
 }
 .showcase-sparks {
   position: absolute;
@@ -1393,14 +1395,13 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); }
 .sc-spark {
   position: absolute;
   bottom: 8px;
-  width: 4px;
-  height: 4px;
+  width: 3px;
+  height: 3px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 0 8px currentColor;
-  animation: sparkFloat 2.6s ease-out infinite;
+  will-change: transform, opacity;
+  animation: sparkFloat 2.8s linear infinite;
 }
-
 .showcase-card-badge {
   position: absolute;
   bottom: 10px;
