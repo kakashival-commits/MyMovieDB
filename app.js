@@ -840,15 +840,110 @@ function setCategory(cat) {
   renderCatalog();
 }
 
+const CATALOG_BATCH_SIZE = 48;
+let filteredCatalogList = [];
+let renderedCatalogCount = 0;
+let catalogObserver = null;
+
+function createCatalogCardElement(item) {
+  const catNames = { movie: 'Фільм', tv: 'Серіал', doc: 'Док.' };
+  const isLightning = config.favEffect === 'lightning';
+  const favEmoji = isLightning ? '⚡' : '❤️';
+  const isUnrated = item.rating === null || item.rating === undefined;
+  const isFav = Boolean(item.favorite) && item.status !== 'plan';
+  const rank = getCardRankInfo(item);
+
+  const badge = item.status === 'plan'
+    ? `<span class="badge-plan">Планую</span>`
+    : `<span class="badge-rating ${rank.badgeClass} ${isUnrated ? 'unrated' : ''}" onclick='openQuickRate(event, "${item.id}")' title="Оцінити або додати в улюблені">${!isUnrated ? `${rank.icon} ${item.rating}` : '★ —'}</span>`;
+
+  const favEnergyHtml = isFav
+    ? `<div class="fav-energy-layer ${isLightning ? 'lightning-mode' : 'heart-mode'}"></div>`
+    : '';
+
+  const favLiveBadgeHtml = isFav
+    ? `<span class="badge-fav-live ${isLightning ? 'lightning-anim' : 'heart-anim'}" title="Улюблене"><span>${favEmoji}</span></span>`
+    : '';
+
+  const favDockBtnHtml = item.status !== 'plan'
+    ? `<button type="button" class="dock-btn ${isFav ? 'fav-active' : ''}" onclick='toggleFavorite(event, "${item.id}")' title="${isFav ? 'Прибрати з улюблених' : 'Додати в улюблені'}">${favEmoji}</button>`
+    : '';
+
+  const card = document.createElement('div');
+  card.className = `card ${rank.cardClass}`;
+  card.innerHTML = `
+    <img class="card-poster" src="${item.poster || NO_POSTER}" alt="" loading="lazy" decoding="async" />
+    <div class="card-vignette"></div>
+    ${favEnergyHtml}
+    <div class="top-left-badges">
+      <span class="badge-type">${catNames[item.category] || 'Кіно'}</span>
+      ${favLiveBadgeHtml}
+    </div>
+    ${badge}
+    <div class="card-overlay-info">
+      <div class="card-title">${escapeHtml(item.title)}</div>
+      <div class="card-meta-line"><span>${item.year}</span></div>
+      ${item.note ? `<div class="card-note-pill">${escapeHtml(item.note)}</div>` : ''}
+    </div>
+    <div class="card-glass-dock">
+      ${favDockBtnHtml}
+      <button type="button" class="dock-btn" onclick='copyTitleForSearch(event, ${JSON.stringify(item.title)})' title="Скопіювати назву для пошуку">📋</button>
+      <button type="button" class="dock-btn" onclick='event.stopPropagation(); editById("${item.id}")' title="Редагувати">✏️</button>
+      <button type="button" class="dock-btn del" onclick='event.stopPropagation(); deleteItem("${item.id}")' title="Видалити">🗑️</button>
+    </div>
+  `;
+
+  card.addEventListener('click', () => {
+    const wasOpen = card.classList.contains('actions-open');
+    document.querySelectorAll('.card.actions-open').forEach(c => c.classList.remove('actions-open'));
+    if (!wasOpen) card.classList.add('actions-open');
+  });
+
+  return card;
+}
+
+function appendNextCatalogBatch() {
+  const grid = document.getElementById('catalogGrid');
+  const sentinel = document.getElementById('catalogSentinel');
+  if (!grid || renderedCatalogCount >= filteredCatalogList.length) {
+    if (sentinel) sentinel.remove();
+    return;
+  }
+
+  const nextSlice = filteredCatalogList.slice(renderedCatalogCount, renderedCatalogCount + CATALOG_BATCH_SIZE);
+  const frag = document.createDocumentFragment();
+  nextSlice.forEach(item => frag.appendChild(createCatalogCardElement(item)));
+
+  if (sentinel) {
+    grid.insertBefore(frag, sentinel);
+  } else {
+    grid.appendChild(frag);
+  }
+
+  renderedCatalogCount += nextSlice.length;
+  if (renderedCatalogCount >= filteredCatalogList.length && sentinel) {
+    sentinel.remove();
+  }
+}
+
 function renderCatalog() {
   closeQuickRate();
   updateFavTabIcon();
+
+  if (catalogObserver) {
+    catalogObserver.disconnect();
+    catalogObserver = null;
+  }
+
   const watched = catalog.filter(c => c.status !== 'plan');
   const favs = watched.filter(c => Boolean(c.favorite));
+  const unrated = watched.filter(c => c.rating === null || c.rating === undefined);
   const plans = catalog.filter(c => c.status === 'plan');
 
   document.getElementById('cnt-all').textContent = watched.length;
   document.getElementById('cnt-fav').textContent = favs.length;
+  const unratedCntEl = document.getElementById('cnt-unrated');
+  if (unratedCntEl) unratedCntEl.textContent = unrated.length;
   document.getElementById('cnt-movie').textContent = watched.filter(c => c.category === 'movie').length;
   document.getElementById('cnt-tv').textContent = watched.filter(c => c.category === 'tv').length;
   document.getElementById('cnt-doc').textContent = watched.filter(c => c.category === 'doc').length;
@@ -857,17 +952,18 @@ function renderCatalog() {
   const query = document.getElementById('localSearch').value.trim().toLowerCase();
   const sort = document.getElementById('sortSelect').value;
 
-  let list = catalog.filter(item => {
+  filteredCatalogList = catalog.filter(item => {
     const isPlanCat = currentCategory === 'plan';
     if (isPlanCat && item.status !== 'plan') return false;
     if (!isPlanCat && item.status === 'plan') return false;
     if (currentCategory === 'fav' && !item.favorite) return false;
-    if (currentCategory !== 'all' && currentCategory !== 'plan' && currentCategory !== 'fav' && item.category !== currentCategory) return false;
+    if (currentCategory === 'unrated' && (item.rating !== null && item.rating !== undefined)) return false;
+    if (!['all', 'plan', 'fav', 'unrated'].includes(currentCategory) && item.category !== currentCategory) return false;
     if (query && !item.title.toLowerCase().includes(query) && !(item.note || '').toLowerCase().includes(query)) return false;
     return true;
   });
 
-  list.sort((a, b) => {
+  filteredCatalogList.sort((a, b) => {
     if (sort === 'rating_desc') return (b.rating || 0) - (a.rating || 0);
     if (sort === 'rating_asc') return (a.rating || 0) - (b.rating || 0);
     if (sort === 'year_desc') return (parseInt(b.year) || 0) - (parseInt(a.year) || 0);
@@ -876,85 +972,29 @@ function renderCatalog() {
   });
 
   const grid = document.getElementById('catalogGrid');
-  if (!list.length) {
+  grid.innerHTML = '';
+  renderedCatalogCount = 0;
+
+  if (!filteredCatalogList.length) {
     grid.innerHTML = `<div class="empty-state" style="grid-column: 1 / -1;">У цій вкладці поки порожньо.</div>`;
     return;
   }
 
-  const catNames = { movie: 'Фільм', tv: 'Серіал', doc: 'Док.' };
-  const isLightning = config.favEffect === 'lightning';
-  const favEmoji = isLightning ? '⚡' : '❤️';
-  grid.innerHTML = '';
+  const sentinel = document.createElement('div');
+  sentinel.id = 'catalogSentinel';
+  sentinel.style.cssText = 'grid-column: 1 / -1; height: 1px;';
+  grid.appendChild(sentinel);
 
-  list.forEach((item, index) => {
-    const isUnrated = item.rating === null || item.rating === undefined;
-    const isFav = Boolean(item.favorite) && item.status !== 'plan';
-    const rank = getCardRankInfo(item);
+  appendNextCatalogBatch();
 
-    const badge = item.status === 'plan'
-      ? `<span class="badge-plan">Планую</span>`
-      : `<span class="badge-rating ${rank.badgeClass} ${isUnrated ? 'unrated' : ''}" onclick='openQuickRate(event, "${item.id}")' title="Оцінити або додати в улюблені">${!isUnrated ? `${rank.icon} ${item.rating}` : '★ —'}</span>`;
-
-    const favEnergyHtml = isFav
-      ? `<div class="fav-energy-layer ${isLightning ? 'lightning-mode' : 'heart-mode'}"></div>`
-      : '';
-
-    const favLiveBadgeHtml = isFav
-      ? `<span class="badge-fav-live ${isLightning ? 'lightning-anim' : 'heart-anim'}" title="Улюблене"><span>${favEmoji}</span></span>`
-      : '';
-
-    const favDockBtnHtml = item.status !== 'plan'
-      ? `<button type="button" class="dock-btn ${isFav ? 'fav-active' : ''}" onclick='toggleFavorite(event, "${item.id}")' title="${isFav ? 'Прибрати з улюблених' : 'Додати в улюблені'}">${favEmoji}</button>`
-      : '';
-
-    const card = document.createElement('div');
-    card.className = `card ${rank.cardClass}`;
-    card.style.animationDelay = `${Math.min(index * 26, 420)}ms`;
-    card.innerHTML = `
-      <img class="card-poster" src="${item.poster || NO_POSTER}" alt="" loading="lazy" />
-      <div class="card-vignette"></div>
-      ${favEnergyHtml}
-      <div class="card-glare"></div>
-      <div class="top-left-badges">
-        <span class="badge-type">${catNames[item.category] || 'Кіно'}</span>
-        ${favLiveBadgeHtml}
-      </div>
-      ${badge}
-      <div class="card-overlay-info">
-        <div class="card-title">${escapeHtml(item.title)}</div>
-        <div class="card-meta-line"><span>${item.year}</span></div>
-        ${item.note ? `<div class="card-note-pill">${escapeHtml(item.note)}</div>` : ''}
-      </div>
-      <div class="card-glass-dock">
-        ${favDockBtnHtml}
-        <button type="button" class="dock-btn" onclick='copyTitleForSearch(event, ${JSON.stringify(item.title)})' title="Скопіювати назву для пошуку">📋</button>
-        <button type="button" class="dock-btn" onclick='event.stopPropagation(); editById("${item.id}")' title="Редагувати">✏️</button>
-        <button type="button" class="dock-btn del" onclick='event.stopPropagation(); deleteItem("${item.id}")' title="Видалити">🗑️</button>
-      </div>
-    `;
-
-    card.addEventListener('click', () => {
-      const wasOpen = card.classList.contains('actions-open');
-      document.querySelectorAll('.card.actions-open').forEach(c => c.classList.remove('actions-open'));
-      if (!wasOpen) card.classList.add('actions-open');
-    });
-
-    const glare = card.querySelector('.card-glare');
-    card.addEventListener('mousemove', (e) => {
-      const rect = card.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-      const rx = ((y / rect.height) - 0.5) * -9;
-      const ry = ((x / rect.width) - 0.5) * 9;
-      card.style.transform = `perspective(750px) rotateX(${rx}deg) rotateY(${ry}deg) translateY(-4px)`;
-      glare.style.background = `radial-gradient(circle at ${(x / rect.width) * 100}% ${(y / rect.height) * 100}%, rgba(255,255,255,0.26), transparent 65%)`;
-    });
-    card.addEventListener('mouseleave', () => {
-      card.style.transform = '';
-    });
-
-    grid.appendChild(card);
-  });
+  if (renderedCatalogCount < filteredCatalogList.length && 'IntersectionObserver' in window) {
+    catalogObserver = new IntersectionObserver((entries) => {
+      if (entries.some(e => e.isIntersecting)) {
+        appendNextCatalogBatch();
+      }
+    }, { rootMargin: '450px' });
+    catalogObserver.observe(sentinel);
+  }
 }
 
 function editById(id) {
