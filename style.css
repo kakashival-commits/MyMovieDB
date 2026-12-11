@@ -156,6 +156,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); }
 .tab.active { background: #f8fafc; border-color: #f8fafc; color: #05070b; font-weight: 700; box-shadow: 0 2px 14px rgba(248, 250, 252, 0.22); }
 .tab.fav { background: rgba(244, 63, 94, 0.12); border-color: rgba(244, 63, 94, 0.38); color: #fda4af; }
 .tab.fav.active { background: linear-gradient(135deg, #e11d48, #f43f5e); border-color: #fb7185; color: #fff; box-shadow: 0 2px 14px rgba(244, 63, 94, 0.38); }
+.tab.unrated-tab { background: rgba(59, 130, 246, 0.12); border-color: rgba(96, 165, 250, 0.38); color: #bfdbfe; }
+.tab.unrated-tab.active { background: var(--primary); border-color: var(--primary); color: #fff; box-shadow: 0 2px 14px rgba(59, 130, 246, 0.4); }
 .tab.plan { background: rgba(168, 85, 247, 0.12); border-color: rgba(168, 85, 247, 0.4); color: #e9d5ff; }
 .tab.plan.active { background: var(--plan); border-color: var(--plan); color: #fff; box-shadow: 0 2px 14px rgba(168, 85, 247, 0.35); }
 .filter-inputs { display: flex; gap: 8px; flex: 1 1 340px; max-width: 640px; align-items: center; flex-wrap: wrap; }
@@ -211,12 +213,14 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); }
   overflow: hidden;
   background: #0c101a;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
-  transform-style: preserve-3d;
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.25s ease;
-  animation: fadeInUp 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6);
+  transition: transform 0.18s ease, border-color 0.2s ease;
+  content-visibility: auto;
+  contain-intrinsic-size: 185px 277px;
   cursor: pointer;
+}
+.card:hover {
+  transform: translateY(-4px);
 }
 
 .card:hover {
@@ -363,10 +367,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); }
 }
 
 .badge-type {
-  background: rgba(5, 7, 11, 0.62);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  color: rgba(248, 250, 252, 0.9);
+  background: rgba(6, 9, 16, 0.86);
+  color: rgba(248, 250, 252, 0.92);
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.4px;
@@ -383,12 +385,11 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); }
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: rgba(5, 7, 11, 0.72);
-  backdrop-filter: blur(10px);
+  background: rgba(6, 9, 16, 0.88);
   border: 1px solid rgba(244, 63, 94, 0.55);
   font-size: 0.76rem;
-  box-shadow: 0 2px 10px rgba(244, 63, 94, 0.35);
 }
+
 .badge-fav-live.heart-anim span {
   display: inline-block;
   animation: heartDoubleBeat 2.8s ease-in-out infinite;
@@ -411,9 +412,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); }
   position: absolute;
   top: 10px;
   right: 10px;
-  background: rgba(5, 7, 11, 0.68);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(6, 9, 16, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.2);
   color: #f8fafc;
   font-weight: 800;
@@ -458,8 +457,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); }
   position: absolute;
   top: 10px;
   right: 10px;
-  background: rgba(88, 28, 135, 0.72);
-  backdrop-filter: blur(10px);
+  background: rgba(76, 29, 149, 0.9);
   border: 1px solid rgba(216, 180, 254, 0.45);
   color: #f3e8ff;
   font-weight: 700;
@@ -526,10 +524,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); }
   gap: 5px;
   padding: 4px;
   border-radius: 11px;
-  background: rgba(15, 23, 42, 0.82);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(11, 16, 28, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   z-index: 9;
   opacity: 0;
   transform: translateY(14px);
