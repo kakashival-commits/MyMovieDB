@@ -693,28 +693,44 @@ function initShowcaseCardTilt() {
   if (!card || card.dataset.tiltBound) return;
   card.dataset.tiltBound = '1';
 
-  const applyTilt = (clientX, clientY) => {
+  let rafId = null;
+  let targetX = 0;
+  let targetY = 0;
+
+  const renderTilt = () => {
+    rafId = null;
     if (!showcaseFxEnabled) return;
     const rect = card.getBoundingClientRect();
-    const x = clientX - rect.left;
-    const y = clientY - rect.top;
-    const rx = ((y / rect.height) - 0.5) * -18;
-    const ry = ((x / rect.width) - 0.5) * 18;
-    card.style.transform = `rotateX(${rx.toFixed(1)}deg) rotateY(${ry.toFixed(1)}deg) scale(1.03)`;
+    if (!rect.width || !rect.height) return;
+    const nx = Math.max(-0.5, Math.min(0.5, ((targetX - rect.left) / rect.width) - 0.5));
+    const ny = Math.max(-0.5, Math.min(0.5, ((targetY - rect.top) / rect.height) - 0.5));
+    const rx = (ny * -9.5).toFixed(2);
+    const ry = (nx * 9.5).toFixed(2);
+    card.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg) scale3d(1.02, 1.02, 1)`;
     if (holo) {
-      const px = ((x / rect.width) * 100).toFixed(1);
-      const py = ((y / rect.height) * 100).toFixed(1);
-      holo.style.background = `radial-gradient(circle at ${px}% ${py}%, rgba(255,255,255,0.52), rgba(103,232,249,0.24) 35%, rgba(232,121,249,0.18) 60%, transparent 78%)`;
+      holo.style.transform = `translate3d(${(nx * 44).toFixed(1)}px, ${(ny * 44).toFixed(1)}px, 0)`;
     }
   };
 
-  card.addEventListener('mousemove', (e) => applyTilt(e.clientX, e.clientY));
+  const scheduleTilt = (clientX, clientY) => {
+    if (!showcaseFxEnabled) return;
+    targetX = clientX;
+    targetY = clientY;
+    if (!rafId) rafId = requestAnimationFrame(renderTilt);
+  };
+
+  card.addEventListener('mousemove', (e) => scheduleTilt(e.clientX, e.clientY), { passive: true });
   card.addEventListener('touchmove', (e) => {
-    if (e.touches && e.touches[0]) applyTilt(e.touches[0].clientX, e.touches[0].clientY);
+    if (e.touches && e.touches[0]) scheduleTilt(e.touches[0].clientX, e.touches[0].clientY);
   }, { passive: true });
 
   const resetTilt = () => {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
     card.style.transform = '';
+    if (holo) holo.style.transform = 'translate3d(0, 0, 0)';
   };
   card.addEventListener('mouseleave', resetTilt);
   card.addEventListener('touchend', resetTilt);
