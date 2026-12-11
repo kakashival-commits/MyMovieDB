@@ -328,9 +328,15 @@ function updateFavTabIcon() {
   if (iconEl) iconEl.textContent = config.favEffect === 'lightning' ? '⚡' : '❤️';
 }
 
-function clearSkippedList() {
+async function clearSkippedList() {
   if (skippedIds.size === 0) return showToast('Список пропущених уже порожній');
-  if (!confirm(`Повернути всі ${skippedIds.size} пропущених карток назад у Tinder-потік?`)) return;
+  const ok = await showConfirm({
+    icon: '🔄',
+    title: 'Скинути пропущені?',
+    message: `Повернути всі ${skippedIds.size} пропущених карток назад у Tinder-потік?`,
+    confirmText: 'Повернути'
+  });
+  if (!ok) return;
   skippedIds.clear();
   saveSkippedIds();
   tinderPage = 1;
@@ -810,10 +816,17 @@ async function saveItem() {
 }
 
 async function deleteItem(id) {
-  vibe([40, 40]);
-  if (!confirm('Видалити цей запис?')) return;
-  catalog = catalog.filter(c => c.id !== id);
-  saveLocalCatalog();
+  vibe([25, 30]);
+  const item = catalog.find(c => c.id === id);
+  const ok = await showConfirm({
+    icon: '🗑️',
+    title: 'Видалити запис?',
+    message: item ? `«${item.title}» буде видалено з вашого каталогу.` : 'Видалити цей запис із каталогу?',
+    confirmText: 'Видалити',
+    danger: true
+  });
+  if (!ok) return;
+  catalog = catalog.filter(c => c.id !== id);  saveLocalCatalog();
   playSound('skip');
   renderCatalog();
   backgroundGistSync();
@@ -2045,6 +2058,50 @@ function saveSettings() {
   renderCatalog();
   showToast('Налаштування збережено');
   if (config.ghToken && config.gistId) syncFromGist();
+}
+
+function showConfirm({ icon = '⚠️', title = 'Підтвердження', message = '', confirmText = 'Так', danger = false } = {}) {
+  return new Promise((resolve) => {
+    const modal = document.getElementById('confirmModal');
+    const iconEl = document.getElementById('confirmIcon');
+    const titleEl = document.getElementById('confirmTitle');
+    const msgEl = document.getElementById('confirmMessage');
+    const okBtn = document.getElementById('confirmOkBtn');
+    const cancelBtn = document.getElementById('confirmCancelBtn');
+
+    if (!modal) return resolve(window.confirm(message));
+
+    iconEl.textContent = icon;
+    iconEl.className = 'confirm-icon' + (danger ? ' danger' : '');
+    titleEl.textContent = title;
+    msgEl.textContent = message;
+    okBtn.textContent = confirmText;
+    okBtn.className = danger ? 'danger-solid' : 'primary';
+
+    vibe(12);
+    playSound('tick');
+    modal.classList.add('open');
+
+    const cleanup = (result) => {
+      modal.classList.remove('open');
+      okBtn.onclick = null;
+      cancelBtn.onclick = null;
+      modal.onclick = null;
+      document.removeEventListener('keydown', onKey);
+      vibe(10);
+      resolve(result);
+    };
+
+    const onKey = (e) => {
+      if (e.key === 'Escape') cleanup(false);
+      if (e.key === 'Enter') cleanup(true);
+    };
+
+    okBtn.onclick = () => cleanup(true);
+    cancelBtn.onclick = () => cleanup(false);
+    modal.onclick = (e) => { if (e.target === modal) cleanup(false); };
+    document.addEventListener('keydown', onKey);
+  });
 }
 
 function closeModal(id) {
